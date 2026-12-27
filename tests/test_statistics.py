@@ -1,12 +1,14 @@
 import json
 import hashlib
 import sys
+from datetime import datetime
 
 sys.path.append('./')
 
 import loc
 from _cmd import CmdOutput
 from census import Statistics
+from models import Author, Commit
 
 
 class MockCmdRunner:
@@ -52,6 +54,24 @@ class MockCmdRunner:
             ret = f.read()
 
         return CmdOutput(cmd, (ret, ''))
+
+
+def test_monthly_report_uses_calendar_year():
+    stats = Statistics('tests/data/samples', runner=MockCmdRunner)
+    author = Author(name='Tester', email='tester@example.org')
+    stats.authors.collection[author.email] = author
+    for year in (2020, 2021):
+        commit = Commit(str(year))
+        commit.datetime = datetime(year, 1, 15)
+        author.add_commit(commit)
+
+    stats.parse_authors_per_month()
+    report = str(stats)
+    # January 1, 2021 falls in ISO week 53 of 2020.
+    january = datetime(2021, 1, 1).strftime('%B')
+    for year in (2020, 2021):
+        # Once in the per-author heading and once in the monthly totals.
+        assert report.count(f'{year} {january}') == 2
 
 
 def test_statistics():

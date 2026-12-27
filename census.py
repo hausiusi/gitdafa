@@ -186,7 +186,7 @@ class Statistics(object):
         for k in _dict:
             # Format date tuple
             if isinstance(k, tuple):
-                date = datetime(year=k[0], month=k[1], day=1).strftime("%G %B")
+                date = datetime(year=k[0], month=k[1], day=1).strftime("%Y %B")
             index = [date] if add_index else []
             rows.append(index + _dict[k].get_table_row())
         headers = _dict[k].get_table_headers()
@@ -231,7 +231,7 @@ class Statistics(object):
                 all_author.lines_deleted += current_auth.lines_deleted
             month_stats[month] = all_author
             author_in_month_table = self.__get_table(self.authors_per_month[month])
-            date = datetime(year=month[0], month=month[1], day=1).strftime("%G %B")
+            date = datetime(year=month[0], month=month[1], day=1).strftime("%Y %B")
             all_authors_per_month += f'{date}\n-------------\n{author_in_month_table}\n\n\n'
 
         all_lines_per_month = ''
