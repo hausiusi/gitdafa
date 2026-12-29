@@ -44,11 +44,28 @@ class Statistics(object):
         self.count_continued_lines = count_continued_lines
         self.errors: list = []
         self.authors_per_month = {}
+        self.active_days = None
+        self.active_authors = {}
+
+    def parse_active_authors(self, days, end):
+        """Rank authors in the N days ending at the given timezone-aware instant."""
+        self.parse_authors()
+        active = {}
+        for email, author in self.authors.collection.items():
+            for commit in author.commits:
+                if 0 <= (end - commit.datetime).days < days:
+                    if email not in active:
+                        active[email] = Author(name=author.name, email=email)
+                    active[email].add_commit(commit)
+
+        self.active_days = days
+        self.active_authors = dict(sorted(
+            active.items(), key=lambda item: (-item[1].commits_count, item[0])))
+        return self.active_authors
 
     def parse_authors_per_month(self):
         authors_per_month = {}
-        if not self.authors.collection:
-            self.parse_authors()
+        self.parse_authors()
         for author_email in self.authors.collection:
             commits = self.authors.collection[author_email].commits
             for commit in commits:
@@ -68,6 +85,10 @@ class Statistics(object):
         return self.authors_per_month
 
     def parse_authors(self):
+        # Several reports share the same commits, regardless of request order.
+        if self.authors.collection:
+            return self
+
         self.authors.collection_creation_start()
         for i in range(0, self.commits_count, self.parse_step_len):
             current_step = min(self.parse_step_len, self.commits_count - i)
@@ -213,6 +234,12 @@ class Statistics(object):
         code_file_infos = self.code_file_infos.collection
 
         authors_table = self.__get_table(authors)
+        active_table = ''
+        if self.active_days is not None:
+            unit = 'day' if self.active_days == 1 else 'days'
+            active_table = (
+                f'\n\nACTIVE AUTHORS (last {self.active_days} {unit})\n'
+                f'{self.__get_table(self.active_authors)}')
         tags_table = self.__get_table(tags)
         lang_stats_table = self.__get_table(lang_stats)
         analyzed_files_table = self.__get_table(code_file_infos)
@@ -242,6 +269,7 @@ class Statistics(object):
             f'\n\nSTATISTICS\nBranch: {self.branch}\nAll commits: {self.commits_count}' \
             f'\nTotal days: {project_duration.days}' \
             f'\n\nAUTHORS({len(authors)})\n{authors_table}\nDuration: {authors_duration}' \
+            + active_table \
             + '\n\n\nAUTHORS CONTRIBUTION PER MONTH \n\n' + all_authors_per_month \
             + '\n\n\nALL MONTHLY CONTRIBUTION \n' + all_lines_per_month + \
             f'\n\n\nTAGS({len(tags)})\n{tags_table}\nDuration: {tags_duration}' \

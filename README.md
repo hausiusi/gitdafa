@@ -91,6 +91,17 @@ one specific directory and its descendants. These relative paths are resolved
 from the directory where you launch Gitdafa. Bare names such as `bin` still
 match directory path fragments throughout the project.
 
+To see who contributed in the last 30 days, run the following command.
+
+```commandline
+python run.py -pd ./my-project -s authors --active-days 30
+```
+
+`--active-days N` adds a table of commits and lines added and deleted without
+changing the all-time totals. It uses Git author dates in a rolling window
+of N days (24 hours each) ending at the start of the run. Authors are sorted
+by descending commit count, then by email. N must be a positive integer.
+
 The processing output will be printed in command line and also under the **_results/_**
 directory these stats with the date, runtime arguments and configuration is saved
 

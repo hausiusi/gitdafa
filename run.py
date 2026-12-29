@@ -4,7 +4,7 @@
 import argparse
 import os
 import sys
-from datetime import datetime
+from datetime import datetime, timezone
 from distutils.dir_util import copy_tree
 from os import path
 
@@ -120,6 +120,11 @@ if __name__ == "__main__":
                         metavar='',
                         help='Retrieved and parsed commits per step',
                         default=20000)
+    parser.add_argument('--active-days',
+                        type=int,
+                        metavar='N',
+                        default=argparse.SUPPRESS,
+                        help='Also rank authors by commits in the last N days')
     parser.add_argument('-s',
                         '--stats',
                         metavar='',
@@ -130,6 +135,9 @@ if __name__ == "__main__":
 
     t_start = datetime.now()
     args = parser.parse_args()
+    active_days = getattr(args, 'active_days', None)
+    if active_days is not None and active_days < 1:
+        parser.error('--active-days must be a positive integer')
     main_script_dir = sys.path[0]
     args.projdir = os.path.abspath(args.projdir)
     args.files = [os.path.abspath(p) for p in args.files]
@@ -164,6 +172,9 @@ if __name__ == "__main__":
     else:
         for req in args.stats:
             fn_map[req]()
+
+    if active_days is not None:
+        stats.parse_active_authors(active_days, t_start.astimezone(timezone.utc))
 
     print(stats)
     # change working directory back to the initial one

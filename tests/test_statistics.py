@@ -1,12 +1,14 @@
 import json
 import hashlib
 import sys
+from datetime import datetime, timedelta, timezone
 
 sys.path.append('./')
 
 import loc
 from _cmd import CmdOutput
 from census import Statistics
+from models import Author, Change, Commit
 
 
 class MockCmdRunner:
@@ -82,3 +84,47 @@ def test_statistics():
         assert parsed.comment_lines == reference['comment_lines']
         assert parsed.empty_lines == reference['empty_lines']
         assert parsed.files_count == reference['files_count']
+
+
+def test_active_authors_use_only_commits_in_window():
+    stats = Statistics('tests/data/samples', runner=MockCmdRunner)
+    end = datetime(2024, 3, 1, tzinfo=timezone.utc)
+    cutoff = end - timedelta(days=7)
+    inside = (cutoff + timedelta(seconds=1)).astimezone(
+        timezone(timedelta(hours=-5)))
+    for name, dates in [
+            ('Zoe', [inside]),
+            ('Amy', [end, cutoff, end + timedelta(seconds=1)]),
+            ('Lee', [inside, end]),
+            ('Sam', [cutoff])]:
+        author = Author(name, name.lower() + '@example.com')
+        for i, date in enumerate(dates):
+            commit = Commit(str(i))
+            commit.datetime = date
+            commit.changes = [Change('file', added=3, deleted=1)]
+            author.add_commit(commit)
+        stats.authors.collection[author.email] = author
+
+    assert 'ACTIVE AUTHORS' not in str(stats)
+    active = stats.parse_active_authors(7, end)
+    assert [a.name for a in active.values()] == ['Lee', 'Amy', 'Zoe']
+    assert active['lee@example.com'].commits_count == 2
+    amy = active['amy@example.com']
+    assert (amy.commits_count, amy.lines_added, amy.lines_deleted) == (1, 3, 1)
+    assert stats.authors.collection[amy.email].commits_count == 3
+    assert 'ACTIVE AUTHORS (last 7 days)' in str(stats)
+
+
+def test_active_authors_empty_window():
+    stats = Statistics('tests/data/samples', parse_step_len=3, runner=MockCmdRunner)
+    assert not stats.parse_active_authors(1, datetime(2024, 1, 1, tzinfo=timezone.utc))
+    assert 'ACTIVE AUTHORS (last 1 day)\nN/A' in str(stats)
+
+
+def test_active_authors_after_monthly_and_all_time_reports():
+    stats = Statistics('tests/data/samples', parse_step_len=3, runner=MockCmdRunner)
+    stats.parse_authors_per_month()
+    stats.parse_authors()
+    end = datetime(2021, 3, 14, tzinfo=timezone.utc)
+    active = stats.parse_active_authors(365, end)
+    assert sum(a.commits_count for a in active.values()) == stats.commits_count
