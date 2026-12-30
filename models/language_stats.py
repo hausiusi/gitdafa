@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
-from .model_interafce import TableInterface
+from .model_interface import TableInterface
 from .code_file_info import CodeFileInfo
 
 
